@@ -1,0 +1,288 @@
+#!/usr/bin/env zsh
+# Bootstrap or redeploy a macOS workstation from scratch using upstream Nix,
+# nix-darwin, Home Manager, and nix-homebrew.
+#
+# Safe to run directly (./init) or piped via curl:
+#   curl -sSfL https://raw.githubusercontent.com/DamiaPoquet/nix-config/main/init | zsh
+#   curl -sSfL https://raw.githubusercontent.com/DamiaPoquet/nix-config/main/init | zsh -s -- macbook
+
+emulate -L zsh
+setopt errexit nounset pipefail
+
+DEFAULT_REPO_URL="https://github.com/DamiaPoquet/nix-config.git"
+DEFAULT_REPO_DIR="${HOME}/.config/nix-config"
+
+typeset -g TMP_SYSTEM=""
+typeset -g TMP_NIX_INSTALLER=""
+
+usage() {
+  cat <<'EOF'
+Usage: init [options] [host]
+
+Options:
+  --dir <path>      Target directory for the nix-config checkout (default: ~/.config/nix-config).
+  --repo <url>      Git repository URL to clone (default: https://github.com/DamiaPoquet/nix-config.git).
+  --skip-rosetta    Skip Rosetta 2 installation check on Apple Silicon.
+  -h, --help        Show this help message.
+
+Host defaults to `scutil --get LocalHostName`.
+EOF
+}
+
+section() {
+  printf '\n==> %s\n' "$1"
+}
+
+cleanup() {
+  if [[ -n "$TMP_NIX_INSTALLER" && -f "$TMP_NIX_INSTALLER" ]]; then
+    rm -f "$TMP_NIX_INSTALLER" 2>/dev/null || true
+  fi
+  if [[ -n "$TMP_SYSTEM" && -L "$TMP_SYSTEM" ]]; then
+    rm -f "$TMP_SYSTEM" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+find_nix() {
+  local candidate
+  for candidate in \
+    "$(command -v nix 2>/dev/null || true)" \
+    "/run/current-system/sw/bin/nix" \
+    "/nix/var/nix/profiles/default/bin/nix"; do
+    if [[ -n "$candidate" && -x "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+source_nix_profile() {
+  setopt localoptions
+  unsetopt nounset
+  if [[ -f /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh ]]; then
+    # shellcheck disable=SC1091
+    source /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh
+  fi
+}
+
+main() {
+  # Reattach stdin to the terminal when piped via `curl ... | zsh`.
+  if [[ ! -t 0 && -r /dev/tty ]]; then
+    exec </dev/tty
+  fi
+
+  local REPO_DIR=""
+  local REPO_URL="$DEFAULT_REPO_URL"
+  local -i SKIP_ROSETTA=0
+  local HOST=""
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --dir)
+        if (( $# < 2 )); then
+          echo "--dir requires a path argument." >&2
+          exit 1
+        fi
+        REPO_DIR="$2"
+        shift 2
+        ;;
+      --repo)
+        if (( $# < 2 )); then
+          echo "--repo requires a URL argument." >&2
+          exit 1
+        fi
+        REPO_URL="$2"
+        shift 2
+        ;;
+      --skip-rosetta)
+        SKIP_ROSETTA=1
+        shift
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      -*)
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 1
+        ;;
+      *)
+        if [[ -n "$HOST" ]]; then
+          echo "Unexpected extra argument: $1" >&2
+          exit 1
+        fi
+        HOST="$1"
+        shift
+        ;;
+    esac
+  done
+
+  if [[ "$(uname -s)" != "Darwin" ]]; then
+    echo "This bootstrap script only supports macOS." >&2
+    exit 1
+  fi
+
+  # 1. macOS prerequisites (Rosetta 2 for nix-homebrew Intel prefix, Xcode CLT for Homebrew).
+  section "Checking macOS prerequisites"
+
+  if (( SKIP_ROSETTA == 0 )) && [[ "$(uname -m)" == "arm64" ]] && ! pgrep -q oahd; then
+    echo "Installing Rosetta 2 (for nix-homebrew Rosetta support)..."
+    sudo softwareupdate --install-rosetta --agree-to-license
+  fi
+
+  if ! xcode-select -p >/dev/null 2>&1; then
+    echo "Xcode Command Line Tools are required for Homebrew."
+    echo "Launching installer prompt — complete the dialog to continue..."
+    xcode-select --install || true
+    until xcode-select -p >/dev/null 2>&1; do
+      sleep 5
+    done
+    echo "Xcode Command Line Tools installed."
+  fi
+
+  # 2. Install upstream multi-user Nix if absent.
+  section "Checking upstream Nix installation"
+
+  local NIX_BIN
+  if ! NIX_BIN="$(find_nix)"; then
+    echo "Nix is not installed. Installing upstream Nix (multi-user daemon)..."
+    TMP_NIX_INSTALLER="$(mktemp)"
+    curl -sSfL https://nixos.org/nix/install -o "$TMP_NIX_INSTALLER"
+    sh "$TMP_NIX_INSTALLER" --daemon
+    rm -f "$TMP_NIX_INSTALLER"
+    TMP_NIX_INSTALLER=""
+
+    source_nix_profile
+
+    if ! NIX_BIN="$(find_nix)"; then
+      echo "Nix installation finished, but the nix binary was not found on PATH." >&2
+      echo "Open a new terminal window and rerun this script." >&2
+      exit 1
+    fi
+  fi
+
+  echo "Using Nix: ${NIX_BIN}"
+  local NIX_ENV_BIN="${NIX_BIN:h}/nix-env"
+  local -a NIX_COMMON_FLAGS=(
+    --extra-experimental-features "nix-command flakes"
+  )
+
+  # 3. Clone or locate the nix-config repository.
+  section "Syncing nix-config repository"
+
+  local SCRIPT_DIR=""
+  if [[ -f "${0}" ]]; then
+    SCRIPT_DIR="${0:A:h}"
+  fi
+
+  if [[ -z "$REPO_DIR" ]]; then
+    if [[ -n "$SCRIPT_DIR" && -f "${SCRIPT_DIR}/flake.nix" && -d "${SCRIPT_DIR}/systems/darwin" ]]; then
+      REPO_DIR="$SCRIPT_DIR"
+    else
+      REPO_DIR="$DEFAULT_REPO_DIR"
+    fi
+  fi
+
+  local GIT_BIN
+  GIT_BIN="$(command -v git 2>/dev/null || true)"
+  if [[ -z "$GIT_BIN" ]] || ! "$GIT_BIN" --version >/dev/null 2>&1; then
+    local GIT_PKG
+    GIT_PKG="$("$NIX_BIN" build "${NIX_COMMON_FLAGS[@]}" --no-link --print-out-paths nixpkgs#git)"
+    GIT_BIN="${GIT_PKG}/bin/git"
+  fi
+
+  if [[ ! -d "$REPO_DIR" ]]; then
+    mkdir -p "${REPO_DIR:h}"
+    echo "Cloning ${REPO_URL} -> ${REPO_DIR}"
+    "$GIT_BIN" clone "$REPO_URL" "$REPO_DIR"
+  elif [[ -d "${REPO_DIR}/.git" ]]; then
+    echo "Using existing repository at ${REPO_DIR}"
+  else
+    echo "Target directory ${REPO_DIR} exists and is not a git repository." >&2
+    exit 1
+  fi
+
+  cd "$REPO_DIR"
+
+  # 4. Resolve target host configuration.
+  section "Resolving host configuration"
+
+  if [[ -z "$HOST" ]]; then
+    HOST="$(scutil --get LocalHostName)"
+  fi
+
+  if [[ ! -f "systems/darwin/${HOST}/default.nix" ]]; then
+    local -a AVAILABLE_HOSTS
+    AVAILABLE_HOSTS=(systems/darwin/*(/N:t))
+
+    echo "LocalHostName '${HOST}' does not match a host in systems/darwin/."
+    echo "Available hosts: ${AVAILABLE_HOSTS[*]:-(none)}"
+
+    if (( ${#AVAILABLE_HOSTS[@]} == 1 )) && [[ -t 0 ]]; then
+      local fallback="${AVAILABLE_HOSTS[1]}"
+      local reply=""
+      printf "Deploy '%s' (this will also set LocalHostName to '%s')? [Y/n] " "$fallback" "$fallback"
+      read -r reply
+      if [[ -z "$reply" || "$reply" == [Yy]* ]]; then
+        HOST="$fallback"
+      else
+        echo "Aborted. Pass an explicit host or add systems/darwin/${HOST}/default.nix." >&2
+        exit 1
+      fi
+    else
+      echo "Pass an explicit host argument (e.g. 'macbook') or add systems/darwin/${HOST}/default.nix." >&2
+      exit 1
+    fi
+  fi
+
+  echo "Target host: ${HOST}"
+
+  # Verify the logged-in macOS username matches system.primaryUser in the flake.
+  local CURRENT_USER PRIMARY_USER
+  CURRENT_USER="$(id -un)"
+  PRIMARY_USER="$("$NIX_BIN" eval "${NIX_COMMON_FLAGS[@]}" --raw ".#darwinConfigurations.${HOST}.config.system.primaryUser")"
+  if [[ "$CURRENT_USER" != "$PRIMARY_USER" ]]; then
+    echo "Mismatch: logged-in macOS user is '${CURRENT_USER}', but flake system.primaryUser is '${PRIMARY_USER}'." >&2
+    echo "Update user.username in ${REPO_DIR}/flake.nix to '${CURRENT_USER}' and rerun ./init ${HOST}." >&2
+    exit 1
+  fi
+
+  # 5. Move unmanaged /etc files aside before first nix-darwin activation & link /etc/nix-darwin.
+  section "Preparing /etc for nix-darwin"
+
+  local f
+  for f in /etc/nix/nix.conf /etc/bashrc /etc/zshrc /etc/zprofile; do
+    if [[ -f "$f" && ! -L "$f" ]]; then
+      echo "Backing up ${f} -> ${f}.before-nix-darwin"
+      sudo mv "$f" "${f}.before-nix-darwin"
+    fi
+  done
+
+  # Link /etc/nix-darwin/flake.nix -> ${REPO_DIR}/flake.nix so `sudo darwin-rebuild switch`
+  # works from any directory without needing `--flake`.
+  sudo mkdir -p /etc/nix-darwin
+  if [[ ! -e /etc/nix-darwin/flake.nix || -L /etc/nix-darwin/flake.nix ]]; then
+    sudo ln -sfn "${REPO_DIR}/flake.nix" /etc/nix-darwin/flake.nix
+  fi
+
+  # 6. Build unprivileged (keeps flake.lock & repo user-owned), then activate with sudo.
+  section "Building and activating darwinConfigurations.${HOST}.system"
+
+  TMP_SYSTEM="$(mktemp -u "/tmp/${HOST}-system.XXXXXX")"
+  "$NIX_BIN" build "${NIX_COMMON_FLAGS[@]}" -o "$TMP_SYSTEM" ".#darwinConfigurations.${HOST}.system"
+
+  local SYSTEM_STORE_PATH
+  SYSTEM_STORE_PATH="$(readlink -f "$TMP_SYSTEM")"
+
+  sudo "$NIX_ENV_BIN" -p /nix/var/nix/profiles/system --set "$SYSTEM_STORE_PATH"
+  sudo "${SYSTEM_STORE_PATH}/activate"
+
+  section "Done"
+  echo "Host '${HOST}' is active!"
+  echo "Open a new terminal to load your updated Zsh + Starship + Homebrew environment."
+  echo "Future rebuilds from any directory: sudo darwin-rebuild switch (or alias: drs)"
+}
+
+main "$@"

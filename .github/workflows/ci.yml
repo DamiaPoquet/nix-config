@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  darwin:
+    name: Build macbook (aarch64-darwin)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check init script syntax (macOS zsh)
+        run: zsh -n ./init
+
+      - name: Install upstream Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            warn-dirty = false
+
+      - name: Ensure flake.lock exists
+        id: lock
+        run: |
+          if [[ ! -f flake.lock ]]; then
+            nix flake lock
+            echo "generated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Inspect flake outputs and primaryUser eval
+        run: |
+          nix flake show
+          PRIMARY_USER="$(nix eval --raw .#darwinConfigurations.macbook.config.system.primaryUser)"
+          echo "primaryUser=${PRIMARY_USER}"
+          test "$PRIMARY_USER" = "dpoquet"
+
+      - name: Build darwinConfigurations.macbook.system
+        run: nix build .#darwinConfigurations.macbook.system --no-link
+
+      - name: Run nix flake check
+        run: nix flake check
+
+      - name: Upload generated flake.lock artifact
+        if: steps.lock.outputs.generated == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: flake-lock
+          path: flake.lock
+          retention-days: 7
