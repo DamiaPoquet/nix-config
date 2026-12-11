@@ -13,7 +13,7 @@
   home = {
     username = user.username;
     homeDirectory = lib.mkDefault (
-      if pkgs.stdenv.isDarwin then "/Users/${user.username}" else "/home/${user.username}"
+      if pkgs.stdenv.hostPlatform.isDarwin then "/Users/${user.username}" else "/home/${user.username}"
     );
     stateVersion = "26.11";
 

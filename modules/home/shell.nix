@@ -20,11 +20,11 @@
       cat = "bat";
       flakeup = "nix flake update --flake ~/.config/nix-config";
     }
-    // lib.optionalAttrs pkgs.stdenv.isDarwin {
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
       drs = "sudo darwin-rebuild switch";
       drb = "darwin-rebuild build";
     }
-    // lib.optionalAttrs pkgs.stdenv.isLinux {
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       nrs = "sudo nixos-rebuild switch --flake ~/.config/nix-config";
     };
   };
