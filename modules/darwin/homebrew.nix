@@ -40,8 +40,8 @@
 
     casks = [
       "firefox"
-      "ghostty"
       "raycast"
+      "wezterm"
     ];
 
     masApps = { };

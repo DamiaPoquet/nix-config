@@ -42,7 +42,7 @@ Because `/etc/nix-darwin/flake.nix` symlinks to `~/.config/nix-config/flake.nix`
 ├── init                            # Pipe-safe bootstrap & redeploy script
 ├── modules/
 │   ├── darwin/                     # Shared nix-darwin system, macOS defaults & nix-homebrew
-│   ├── home/                       # Cross-platform Home Manager (zsh, starship, git, direnv)
+│   ├── home/                       # Cross-platform Home Manager (zsh, starship, git, direnv, wezterm)
 │   └── nixos/                      # Shared NixOS base stub for future Linux hosts
 └── systems/
     └── darwin/

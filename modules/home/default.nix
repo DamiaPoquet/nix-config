@@ -8,6 +8,7 @@
   imports = [
     ./git.nix
     ./shell.nix
+    ./wezterm.nix
   ];
 
   home = {
