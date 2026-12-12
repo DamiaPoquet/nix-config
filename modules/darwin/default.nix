@@ -49,7 +49,11 @@
     shell = pkgs.zsh;
   };
 
-  programs.zsh.enable = true;
+  programs.zsh = {
+    enable = true;
+    # Home Manager runs cached compinit once after extending fpath (avoid double compinit).
+    enableGlobalCompInit = false;
+  };
 
   # Enable Touch ID for sudo (including inside tmux/screen via pam_reattach).
   security.pam.services.sudo_local = {

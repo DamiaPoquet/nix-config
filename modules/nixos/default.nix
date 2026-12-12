@@ -30,7 +30,11 @@
     };
   };
 
-  programs.zsh.enable = true;
+  programs.zsh = {
+    enable = true;
+    # Home Manager runs cached compinit once after extending fpath (avoid double compinit).
+    enableGlobalCompInit = false;
+  };
 
   users.users.${user.username} = {
     isNormalUser = true;
