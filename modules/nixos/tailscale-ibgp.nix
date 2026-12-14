@@ -200,6 +200,12 @@ in
       description = "Optional Tailscale subnet routes advertised for mobile admin devices.";
     };
 
+    tailscaleAdvertiseExitNode = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Advertise this router as a Tailscale Exit Node (`--advertise-exit-node`).";
+    };
+
     tailscaleAuthKeyFile = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -297,8 +303,9 @@ in
       authKeyFile = lib.mkIf (cfg.tailscaleAuthKeyFile != null) cfg.tailscaleAuthKeyFile;
       extraUpFlags = [
         "--accept-routes=false"
-        "--snat-subnet-routes=false"
       ]
+      ++ lib.optional (!cfg.tailscaleAdvertiseExitNode) "--snat-subnet-routes=false"
+      ++ lib.optional cfg.tailscaleAdvertiseExitNode "--advertise-exit-node"
       ++ lib.optional (cfg.tailscaleAdvertiseRoutes != [ ]) (
         "--advertise-routes=" + lib.concatStringsSep "," cfg.tailscaleAdvertiseRoutes
       );

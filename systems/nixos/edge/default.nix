@@ -230,9 +230,9 @@ in
         hostRoutes = [
           "default via 169.254.255.1 dev vpp-host0"
         ];
-        hostRoutes6 = [
-          "default via fd18:a623:e3a5:ffff::1 dev vpp-host0"
-        ];
+        # Intentionally omit a host-netns IPv6 default route (vpp-host0 uses ULA fd18::, not
+        # routable on public IPv6) so Tailscale exit-node clients fail-fast to IPv4 Happy Eyeballs.
+        hostRoutes6 = [ ];
       };
 
       dn42 = {
@@ -371,6 +371,7 @@ in
     peerLoopbackIpv6 = "fd18:a623:e3a5::2";
     peerDescription = "home-fw0-ibgp";
     peerTailscaleHostname = "fw0";
+    tailscaleAdvertiseExitNode = true;
     tailscaleAuthKeyFile = if hasSopsFile then config.sops.secrets.tailscale_auth_key.path else null;
     udpGroInterface = "vpp-host0";
     greLocalIpv4 = "172.20.195.190/31";
