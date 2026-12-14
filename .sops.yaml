@@ -1,0 +1,3 @@
+creation_rules:
+  - path_regex: ^systems/nixos/(fw0|edge)/secrets\.sops\.ya?ml$
+    age: age1478zp8397nmfuvf5z0nezqejfefy2uvqkh60ph2058axq299mses5tgnzl

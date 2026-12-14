@@ -1,0 +1,17 @@
+diff --git a/src/plugins/dpdk/device/driver.c b/src/plugins/dpdk/device/driver.c
+index 1111111..2222222 100644
+--- a/src/plugins/dpdk/device/driver.c
++++ b/src/plugins/dpdk/device/driver.c
+@@ -74,7 +74,11 @@ static dpdk_driver_t dpdk_drivers[] = {
+     .interface_number_from_port_id = 1,
+   },
+   {
+-    .drivers = DPDK_DRIVERS ({ "net_mlx4", "Mellanox ConnectX-3 Family" },
++    .drivers = DPDK_DRIVERS ({ "net_mlx4", "Mellanox ConnectX-3 Family" }),
++    .interface_number_from_port_id = 1,
++  },
++  {
++    .drivers = DPDK_DRIVERS (
+ 			     { "net_qede", "Cavium QLogic FastLinQ QL4xxxx" },
+ 			     { "net_bnxt", "Broadcom NetXtreme E/S-Series" }),
+   },

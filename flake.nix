@@ -14,6 +14,21 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
 
     homebrew-core = {
@@ -33,6 +48,9 @@
       nixpkgs,
       nix-darwin,
       home-manager,
+      disko,
+      lanzaboote,
+      sops-nix,
       nix-homebrew,
       ...
     }:
@@ -75,7 +93,47 @@
                 users.${user.username} = import ./modules/home;
               };
             }
-          ] ++ extraModules;
+          ]
+          ++ extraModules;
+        };
+
+      mkNixosSystem =
+        {
+          hostname,
+          system ? "x86_64-linux",
+          extraModules ? [ ],
+        }:
+        nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = {
+            inherit
+              inputs
+              self
+              user
+              hostname
+              system
+              ;
+          };
+          modules = [
+            disko.nixosModules.disko
+            lanzaboote.nixosModules.lanzaboote
+            sops-nix.nixosModules.sops
+            ./modules/nixos
+            ./systems/nixos/${hostname}
+            home-manager.nixosModules.home-manager
+            {
+              home-manager = {
+                useGlobalPkgs = true;
+                useUserPackages = true;
+                backupFileExtension = "hm-backup";
+                extraSpecialArgs = {
+                  inherit inputs user;
+                };
+                users.${user.username} = import ./modules/home;
+              };
+            }
+          ]
+          ++ extraModules;
         };
 
       forAllSystems = nixpkgs.lib.genAttrs [
@@ -91,13 +149,39 @@
         };
       };
 
-      # Ready for future NixOS workstations/servers sharing ./modules/home
-      nixosConfigurations = { };
+      nixosConfigurations = {
+        edge = mkNixosSystem {
+          hostname = "edge";
+        };
+        fw0 = mkNixosSystem {
+          hostname = "fw0";
+        };
+        nas = mkNixosSystem {
+          hostname = "nas";
+        };
+        workstation = mkNixosSystem {
+          hostname = "workstation";
+        };
+      };
 
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
+      packages.x86_64-linux = {
+        two-box-vpp-test = import ./tests/two-box-vpp-test.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        };
+      };
 
-      checks.aarch64-darwin = {
-        macbook = self.darwinConfigurations.macbook.system;
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-tree);
+
+      checks = {
+        aarch64-darwin = {
+          macbook = self.darwinConfigurations.macbook.system;
+        };
+        x86_64-linux = {
+          edge = self.nixosConfigurations.edge.config.system.build.toplevel;
+          fw0 = self.nixosConfigurations.fw0.config.system.build.toplevel;
+          nas = self.nixosConfigurations.nas.config.system.build.toplevel;
+          workstation = self.nixosConfigurations.workstation.config.system.build.toplevel;
+        };
       };
     };
 }

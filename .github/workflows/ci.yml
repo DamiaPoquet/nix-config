@@ -54,3 +54,81 @@ jobs:
           name: flake-lock
           path: flake.lock
           retention-days: 7
+
+  nixos:
+    name: Build NixOS hosts (x86_64-linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Free runner disk space for NixOS + CUDA/Steam closure
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Install upstream Nix
+        uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            warn-dirty = false
+            extra-substituters = https://cache.nixos-cuda.org
+            extra-trusted-public-keys = cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=
+
+      - name: Check Nix formatting
+        run: nix fmt -- --ci
+
+      - name: Verify flake outputs and critical workstation options
+        run: |
+          nix flake show --no-update-lock-file
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.workstation.config.boot.lanzaboote.enable)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.workstation.config.hardware.nvidia.open)" = "false"
+          NVIDIA_VER="$(nix eval --no-update-lock-file --raw .#nixosConfigurations.workstation.config.hardware.nvidia.package.version)"
+          echo "nvidiaVersion=${NVIDIA_VER}"
+          [[ "$NVIDIA_VER" == 580.* ]]
+          test "$(nix eval --no-update-lock-file --raw .#nixosConfigurations.workstation.config.services.sunshine.settings.encoder)" = "nvenc"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.workstation.config.virtualisation.libvirtd.enable)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.workstation.config.virtualisation.podman.enable)" = "true"
+          test "$(nix eval --no-update-lock-file --raw .#nixosConfigurations.workstation.config.disko.devices.disk.main.content.partitions.luks.content.type)" = "luks"
+
+      - name: Verify critical nas options
+        run: |
+          test "$(nix eval --no-update-lock-file --raw .#nixosConfigurations.nas.config.disko.devices.zpool.tank.rootFsOptions.encryption)" = "aes-256-gcm"
+          test "$(nix eval --no-update-lock-file --json .#nixosConfigurations.nas.config.disko.devices.zpool.tank.mode.topology.vdev | jq 'length')" = "4"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.nas.config.boot.zfs.requestEncryptionCredentials)" = "false"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.nas.config.boot.loader.grub.efiInstallAsRemovable)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.nas.config.services.samba.enable)" = "true"
+          test "$(nix eval --no-update-lock-file --raw .#nixosConfigurations.nas.config.services.samba.settings.Shared.path)" = "/srv/shares"
+          test "$(nix eval --no-update-lock-file --raw .#nixosConfigurations.nas.config.services.samba.settings.dpoquet.path)" = "/srv/users/dpoquet"
+          test "$(nix eval --no-update-lock-file --raw .#nixosConfigurations.nas.config.services.samba.settings.mmartinez.path)" = "/srv/users/mmartinez"
+          test "$(nix eval --no-update-lock-file --json .#nixosConfigurations.nas.config.services.openssh.settings.AllowUsers)" = '["dpoquet"]'
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.nas.config.services.sanoid.enable)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.nas.config.services.smartd.enable)" = "true"
+
+      - name: Verify critical edge and fw0 VPP/FRR router options
+        run: |
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.edge.config.services.vppRouter.enable)" = "true"
+          test "$(nix eval --no-update-lock-file --raw .#nixosConfigurations.edge.config.services.vppRouter.driverMode)" = "virtio-native"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.edge.config.services.vppRouter.enableRollbackWatchdog)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.edge.config.services.cafeinaBackbone.asn)" = "4242421902"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.edge.config.services.dn42Edge.enable)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.edge.config.services.frr.bgpd.enable)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.edge.config.boot.loader.grub.efiInstallAsRemovable)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.fw0.config.services.vppRouter.enable)" = "true"
+          test "$(nix eval --no-update-lock-file --raw .#nixosConfigurations.fw0.config.services.vppRouter.driverMode)" = "dpdk"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.fw0.config.services.homeRouter.wan.vlanId)" = "20"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.fw0.config.services.homeRouter.wan.ipv6Enable)" = "false"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.fw0.config.services.cafeinaBackbone.asn)" = "4242421902"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.fw0.config.services.frr.bgpd.enable)" = "true"
+          test "$(nix eval --no-update-lock-file .#nixosConfigurations.fw0.config.boot.lanzaboote.enable)" = "true"
+
+      - name: Build NixOS host toplevels (nas, workstation, edge, fw0)
+        run: |
+          nix build --no-update-lock-file .#nixosConfigurations.nas.config.system.build.toplevel --no-link
+          nix build --no-update-lock-file .#nixosConfigurations.workstation.config.system.build.toplevel --no-link
+          nix build --no-update-lock-file .#nixosConfigurations.edge.config.system.build.toplevel --no-link
+          nix build --no-update-lock-file .#nixosConfigurations.fw0.config.system.build.toplevel --no-link
+
+      - name: Run nix flake check
+        run: nix flake check --no-update-lock-file
