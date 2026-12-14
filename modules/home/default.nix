@@ -6,6 +6,7 @@
 }:
 {
   imports = [
+    ./devops.nix
     ./git.nix
     ./shell.nix
     ./wezterm.nix
@@ -27,11 +28,15 @@
       btop
       curl
       fd
+      gnupg
+      go
       jq
       neovim
+      pnpm
       ripgrep
       tree
       unzip
+      uv
       wget
       yq-go
     ];

@@ -36,11 +36,20 @@
       cleanup = "zap";
     };
 
-    brews = [ ];
+    brews = [
+      "pi-coding-agent"
+    ];
 
     casks = [
-      "firefox"
+      "1password-cli"
+      "antigravity"
+      "aws-vault"
+      "betterdisplay"
+      "codex"
+      "librewolf"
+      "paseo"
       "raycast"
+      "visual-studio-code"
       "wezterm"
     ];
 
