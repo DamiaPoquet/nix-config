@@ -219,6 +219,8 @@ in
         lcpMirror = true;
         lcpHostIf = "host0";
         mtu = 1500;
+        # Must match GigabitEthernet0/12/0 (`gso-enabled 0`); GSO on tap0 causes VPP tx drops.
+        gso = false;
         # Use RFC 1918 (10.255.255.0/31) instead of RFC 3927 link-local (169.254/16):
         # Tailscale's netmon ignores link-local-only interfaces as non-routable (UDP: false),
         # which prevents direct P2P endpoint discovery and forces DERP relays.
@@ -240,6 +242,7 @@ in
         vrf = "vrf-dn42";
         hostVrf = "vrf-dn42";
         mtu = 1500;
+        gso = false;
         vppAddresses = [
           "169.254.253.1/31"
           "fd18:a623:e3a5:fffd::1/127"

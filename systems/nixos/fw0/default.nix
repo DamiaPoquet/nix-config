@@ -143,6 +143,7 @@ in
         lcpMirror = true;
         lcpHostIf = "host0";
         mtu = 1500;
+        gso = false;
         vppAddresses = [
           "10.255.255.1/31"
           "fd18:a623:e3a5:ffff::1/127"
@@ -170,6 +171,7 @@ in
         lcpMirror = true;
         lcpHostIf = "wan0";
         mtu = 1500;
+        gso = false;
         vppAddresses = [ "169.254.254.1/31" ];
         hostAddresses = [ "169.254.254.0/31" ];
       };
@@ -182,6 +184,7 @@ in
         vrf = "vrf-dn42";
         hostVrf = "vrf-dn42";
         mtu = 1500;
+        gso = false;
         vppAddresses = [
           "169.254.253.1/31"
           "fd18:a623:e3a5:fffd::1/127"

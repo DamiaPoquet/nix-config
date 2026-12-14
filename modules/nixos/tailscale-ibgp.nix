@@ -380,6 +380,8 @@ in
             type filter hook forward priority filter; policy accept;
             iifname "gre-ibgp0" tcp flags syn tcp option maxseg size set rt mtu
             oifname "gre-ibgp0" tcp flags syn tcp option maxseg size set rt mtu
+            iifname "tailscale0" tcp flags syn tcp option maxseg size set rt mtu
+            oifname "tailscale0" tcp flags syn tcp option maxseg size set rt mtu
           }
         '';
       };
