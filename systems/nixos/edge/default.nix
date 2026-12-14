@@ -219,19 +219,16 @@ in
         lcpMirror = true;
         lcpHostIf = "host0";
         mtu = 1500;
-        vppAddresses = [
-          "169.254.255.1/31"
-          "fd18:a623:e3a5:ffff::1/127"
-        ];
-        hostAddresses = [
-          "169.254.255.0/31"
-          "fd18:a623:e3a5:ffff::0/127"
-        ];
+        # Use RFC 1918 (10.255.255.0/31) instead of RFC 3927 link-local (169.254/16):
+        # Tailscale's netmon ignores link-local-only interfaces as non-routable (UDP: false),
+        # which prevents direct P2P endpoint discovery and forces DERP relays.
+        vppAddresses = [ "10.255.255.1/31" ];
+        hostAddresses = [ "10.255.255.0/31" ];
         hostRoutes = [
-          "default via 169.254.255.1 dev vpp-host0"
+          "default via 10.255.255.1 dev vpp-host0"
         ];
-        # Intentionally omit a host-netns IPv6 default route (vpp-host0 uses ULA fd18::, not
-        # routable on public IPv6) so Tailscale exit-node clients fail-fast to IPv4 Happy Eyeballs.
+        # Intentionally omit a host-netns IPv6 default route (vpp-host0 has no public IPv6)
+        # so Tailscale STUN & exit-node clients use IPv4 directly with 0ms Happy Eyeballs.
         hostRoutes6 = [ ];
       };
 
@@ -278,7 +275,7 @@ in
       }
       {
         prefix = "100.64.0.0/10";
-        via = "169.254.255.0";
+        via = "10.255.255.0";
         interface = "tap0";
       }
       # Reach `fw0` CAFEINA loopback inside `vrf-dn42` (table 42) via dedicated `tap2` (`vpp-dn42`)
@@ -298,7 +295,7 @@ in
 
     netnsRoutes = [
       "default via ${ginernetIpv4Gateway} dev wan0"
-      "100.64.0.0/10 via 169.254.255.0 dev host0"
+      "100.64.0.0/10 via 10.255.255.0 dev host0"
       "172.20.195.162/32 via 169.254.253.0 dev dn42-ibgp0 table 42"
     ];
     netnsRoutes6 = [
@@ -322,7 +319,7 @@ in
           protocol = "udp";
           externalInterface = "GigabitEthernet0/12/0";
           externalPort = 41641;
-          localAddress = "169.254.255.0";
+          localAddress = "10.255.255.0";
           localPort = 41641;
         }
       ];

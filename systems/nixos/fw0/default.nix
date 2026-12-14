@@ -144,19 +144,19 @@ in
         lcpHostIf = "host0";
         mtu = 1500;
         vppAddresses = [
-          "169.254.255.1/31"
+          "10.255.255.1/31"
           "fd18:a623:e3a5:ffff::1/127"
         ];
         hostAddresses = [
-          "169.254.255.0/31"
+          "10.255.255.0/31"
           "fd18:a623:e3a5:ffff::0/127"
         ];
         hostRoutes = [
-          "192.168.1.0/24 via 169.254.255.1 dev vpp-host0"
-          "192.168.10.0/24 via 169.254.255.1 dev vpp-host0"
-          "192.168.50.0/24 via 169.254.255.1 dev vpp-host0"
-          "192.168.80.0/24 via 169.254.255.1 dev vpp-host0"
-          "192.168.3.0/24 via 169.254.255.1 dev vpp-host0"
+          "192.168.1.0/24 via 10.255.255.1 dev vpp-host0"
+          "192.168.10.0/24 via 10.255.255.1 dev vpp-host0"
+          "192.168.50.0/24 via 10.255.255.1 dev vpp-host0"
+          "192.168.80.0/24 via 10.255.255.1 dev vpp-host0"
+          "192.168.3.0/24 via 10.255.255.1 dev vpp-host0"
         ];
         hostRoutes6 = [
           "fd18:a623:e3a5:1::/64 via fd18:a623:e3a5:ffff::1 dev vpp-host0"
@@ -217,7 +217,7 @@ in
       # Tailscale CGNAT via `vpp-host0` (`tap0`) in default VRF
       {
         prefix = "100.64.0.0/10";
-        via = "169.254.255.0";
+        via = "10.255.255.0";
         interface = "tap0";
       }
       # Reach `edge` CAFEINA loopback inside `vrf-dn42` (table 42) via dedicated `tap2` (`vpp-dn42`)
@@ -299,7 +299,7 @@ in
 
     netnsRoutes = [
       "default via 169.254.254.0 dev wan0"
-      "100.64.0.0/10 via 169.254.255.0 dev host0"
+      "100.64.0.0/10 via 10.255.255.0 dev host0"
       "172.20.195.161/32 via 169.254.253.0 dev dn42-ibgp0 table 42"
     ];
     netnsRoutes6 = [
