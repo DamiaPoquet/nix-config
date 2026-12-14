@@ -121,6 +121,22 @@
         "type": "github"
       }
     },
+    "homebrew-orca": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797242819,
+        "narHash": "sha256-CAXhnWa1O382AJTWFgOnhrkm294q1/b1tXbRUlURPqw=",
+        "owner": "stablyai",
+        "repo": "homebrew-orca",
+        "rev": "aca937c10dbcbe6c06e94a8dd0043bf58e13f26b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "stablyai",
+        "repo": "homebrew-orca",
+        "type": "github"
+      }
+    },
     "lanzaboote": {
       "inputs": {
         "crane": "crane",
@@ -227,6 +243,7 @@
         "home-manager": "home-manager",
         "homebrew-cask": "homebrew-cask",
         "homebrew-core": "homebrew-core",
+        "homebrew-orca": "homebrew-orca",
         "lanzaboote": "lanzaboote",
         "nix-darwin": "nix-darwin",
         "nix-homebrew": "nix-homebrew",

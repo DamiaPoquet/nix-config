@@ -49,6 +49,7 @@
       "librewolf"
       "paseo"
       "raycast"
+      "tailscale-app"
       "visual-studio-code"
       "wezterm"
     ];
