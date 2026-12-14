@@ -43,6 +43,7 @@
     casks = [
       "1password-cli"
       "antigravity"
+      "antigravity-cli"
       "aws-vault"
       "betterdisplay"
       "codex"

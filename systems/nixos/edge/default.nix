@@ -151,6 +151,7 @@ in
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
     secrets = {
       dn42_wg_private_key = { };
+      dn42_routedbits_psk = { };
       tailscale_auth_key = { };
     };
   };
@@ -412,7 +413,11 @@ in
       routedbits = {
         asn = 4242420207;
         publicKey = "G0S6EdStrv1OnaTHZrVgKU+va0yqgqlqOGFqAu0f0W4=";
-        presharedKeyFile = "/var/lib/vpp/dn42_routedbits_psk";
+        presharedKeyFile =
+          if hasSopsFile then
+            config.sops.secrets.dn42_routedbits_psk.path
+          else
+            "/var/lib/vpp/dn42_routedbits_psk";
         endpointAddress = "2a01:7e02::f03c:94ff:fe25:2692";
         endpointPort = 51902;
         endpointIsIpv6 = true;

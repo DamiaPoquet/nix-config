@@ -1,3 +1,14 @@
+keys:
+  - &admin age1478zp8397nmfuvf5z0nezqejfefy2uvqkh60ph2058axq299mses5tgnzl
+  - &edge age1j0s05a0pme2l57gfmv6skl9ps4crh9tu9n6n4f9376ch36mpm56qgefstd
+
 creation_rules:
-  - path_regex: ^systems/nixos/(fw0|edge)/secrets\.sops\.ya?ml$
-    age: age1478zp8397nmfuvf5z0nezqejfefy2uvqkh60ph2058axq299mses5tgnzl
+  - path_regex: ^systems/nixos/edge/secrets\.sops\.ya?ml$
+    key_groups:
+      - age:
+          - *admin
+          - *edge
+  - path_regex: ^systems/nixos/fw0/secrets\.sops\.ya?ml$
+    key_groups:
+      - age:
+          - *admin
